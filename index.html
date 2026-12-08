@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wolf Workspace Tracker — Command Center</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon">🐺</div>
+    <div>
+      <h1>Wolf Workspace Tracker</h1>
+      <p>Live user sessions, growth & moderation control</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span class="status-pill" id="connectionBadge">
+      <span class="pulse"></span>
+      <span id="connectionText">Preview Mode</span>
+    </span>
+    <button class="btn" id="simulateSignupBtn">+ Simulate Signup</button>
+    <button class="btn btn-primary" id="refreshTrackerBtn">↻ Refresh</button>
+    <button
+      id="tracker-sidebar-toggle"
+      class="btn tracker-sidebar-toggle"
+      type="button"
+      aria-label="Toggle Tracker Sidebar"
+      aria-expanded="false"
+    >
+      ☰ Menu
+    </button>
+  </div>
+</header>
+
+    <!-- Shell wrapping Sidebar + Main Tracker Content -->
+    <div class="tracker-shell">
+           <!-- Backdrop for mobile drawer -->
+      <div id="tracker-sidebar-backdrop" class="tracker-sidebar-backdrop hidden"></div>
+
+      <!-- Single Sidebar -->
+      <aside id="tracker-sidebar" class="tracker-sidebar" aria-label="Tracker Sidebar">
+        <div class="tracker-sidebar-header">
+          <span class="tracker-sidebar-title">Tracker Controls</span>
+          <button
+            id="tracker-sidebar-close"
+            class="tracker-sidebar-close"
+            type="button"
+            aria-label="Close Sidebar"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- Section 1: Navigation / Views -->
+        <div class="tracker-sidebar-section">
+          <div class="tracker-sidebar-label">Views</div>
+          <nav class="tracker-sidebar-nav">
+            <button class="tracker-nav-item active" type="button" data-tracker-section="overview">
+              Overview
+            </button>
+            <button class="tracker-nav-item" type="button" data-tracker-section="users">
+              Users
+            </button>
+            <button class="tracker-nav-item" type="button" data-tracker-section="events">
+              Live Event Feed
+            </button>
+          </nav>
+        </div>
+
+  <!-- Section 2: Placeholder Slots for Future Items -->
+        <div class="tracker-sidebar-section">
+          <div class="tracker-sidebar-label">Upcoming Items</div>
+          <div id="tracker-sidebar-slots" class="tracker-sidebar-slots">
+            <div class="tracker-slot-placeholder">Slot 1 — Ready for next item</div>
+            <div class="tracker-slot-placeholder">Slot 2 — Ready for next item</div>
+          </div>
+        </div>
+
+     <!-- Section 3: Email Broadcast & Direct Messaging -->
+        <div class="tracker-sidebar-section">
+          <div class="tracker-sidebar-label">Communications</div>
+          <nav class="tracker-sidebar-nav">
+            <button
+              id="openEmailComposerBtn"
+              class="tracker-nav-item"
+              type="button"
+            >
+              ✉️ Email Users
+            </button>
+          </nav>
+        </div>
+      </aside>
+
+      <!-- Main Tracker Content -->
+      <main class="tracker-main">
+        <!-- KPI Cards -->
+        <section class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label"><span>Logged In Now</span><span>🟢</span></div>
+            <div class="stat-value" id="statOnline">0</div>
+            <div class="stat-sub">Active workspace sessions</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label"><span>Total Users</span><span>👥</span></div>
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-sub">Registered Wolf accounts</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label"><span>New Users Today</span><span>✨</span></div>
+            <div class="stat-value" id="statNew">0</div>
+            <div class="stat-sub" id="statNewSub">Auto-updates on signup</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label"><span>Avg. App Progress</span><span>📈</span></div>
+            <div class="stat-value" id="statProgress">0%</div>
+            <div class="stat-sub">Across active members</div>
+          </div>
+        </section>
+
+        <!-- Search & Filter -->
+        <section class="controls">
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search user by name or email..."
+          />
+          <div class="filter-group" id="filterGroup">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="online">Online</button>
+            <button class="filter-btn" data-filter="offline">Offline</button>
+            <button class="filter-btn" data-filter="suspended">Suspended</button>
+          </div>
+        </section>
+
+        <!-- Users & Live Activity Grid -->
+        <section class="main-grid">
+          <!-- Users List -->
+          <section class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Workspace Users & Progress</h2>
+              <span class="showing-count" id="showingCount">0 users</span>
+            </div>
+            <div class="user-list" id="userList"></div>
+          </section>
+
+          <!-- Live Activity & Moderation Log -->
+          <aside class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Live Event Feed</h2>
+            </div>
+            <div class="feed-list" id="activityFeed"></div>
+          </aside>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-backdrop" id="actionModal">
+    <div class="modal">
+      <h3 id="modalTitle">Confirm Action</h3>
+      <p id="modalDesc">Are you sure?</p>
+      <input type="text" id="modalReason" placeholder="Optional reason (e.g., Spamming requests)" />
+      <div class="modal-actions">
+        <button class="btn" id="modalCancelBtn">Cancel</button>
+        <button class="btn btn-danger" id="modalConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- EMAIL USERS MODAL-->
+<div class="modal-backdrop" id="emailModal">
+  <div class="modal email-modal">
+    <div class="modal-header">
+      <h3 id="emailModalTitle">Email Workspace Users</h3>
+      <button type="button" class="tracker-sidebar-close" id="closeEmailModalBtn">✕</button>
+    </div>
+
+    <!-- Mode Selector: All Users vs. Individual User -->
+    <div class="email-mode-tabs">
+      <button type="button" class="filter-btn active" data-email-mode="all">
+        All Users (<span id="emailAllCount">0</span>)
+      </button>
+      <button type="button" class="filter-btn" data-email-mode="single">
+        Single User
+      </button>
+    </div>
+
+    <!-- Single User Picker (hidden when "All Users" is selected) -->
+    <div id="singleRecipientGroup" class="hidden">
+      <label class="tracker-sidebar-label" for="emailRecipientSelect">Select Recipient</label>
+      <select id="emailRecipientSelect" class="search-input"></select>
+    </div>
+
+    <!-- Subject & Body -->
+    <input
+      type="text"
+      id="emailSubjectInput"
+      class="search-input"
+      placeholder="Email subject (e.g., Wolf Workspace Update)"
+    />
+    <textarea
+      id="emailBodyInput"
+      class="search-input email-textarea"
+      rows="6"
+      placeholder="Write your message here... (Use {{name}} to personalize)"
+    ></textarea>
+
+    <!-- Delivery Status -->
+    <div id="emailDeliveryStatus" class="email-status-text"></div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn" id="cancelEmailBtn">Cancel</button>
+      <button type="button" class="btn btn-primary" id="sendEmailBtn">Send Email</button>
+    </div>
+  </div>
+</div>
+
+
+  <!-- Inline Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
