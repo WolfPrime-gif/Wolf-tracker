@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Wolf Workspace Tracker — Command Center</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="container">
@@ -35,6 +35,40 @@
     </button>
   </div>
 </header>
+
+<!-- Admin Auth Gate Modal -->
+<div class="modal-backdrop open" id="adminAuthModal">
+  <div class="modal admin-auth-screen">
+    <div class="admin-auth-body">
+      <div class="admin-auth-badge">🐺 WOLF WORKSPACE</div>
+      <h3 class="admin-auth-title">Command Center Access</h3>
+      <p class="admin-auth-subtitle">
+        Authenticate with your administrator credentials to manage communications, user access, and workspace controls.
+      </p>
+
+      <label class="admin-auth-label" for="adminKeyInput">Administrator Key</label>
+      <input
+        type="password"
+        id="adminKeyInput"
+        class="search-input admin-auth-input"
+        placeholder="Enter administrator secret key"
+        autocomplete="current-password"
+      />
+      <div id="adminAuthError" class="email-status-text admin-auth-error"></div>
+
+      <div class="modal-actions admin-auth-actions">
+        <button type="button" class="btn btn-primary admin-auth-btn" id="adminUnlockBtn">
+          Unlock Command Center
+        </button>
+      </div>
+    </div>
+
+    <footer class="admin-auth-footer">
+      <span>Session-scoped access • Protected endpoints</span>
+      <span>Wolf Workspace Tracker</span>
+    </footer>
+  </div>
+</div>
 
     <!-- Shell wrapping Sidebar + Main Tracker Content -->
     <div class="tracker-shell">

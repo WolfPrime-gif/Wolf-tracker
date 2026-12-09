@@ -217,6 +217,7 @@ function renderUsers() {
                   ? `<button class="btn btn-success" data-user-id="${u.id}" data-action="reinstate">Reinstate</button>`
                   : `<button class="btn btn-danger" data-user-id="${u.id}" data-action="suspend">Suspend</button>`
               }
+            
             </div>
           </div>
         </div>
@@ -291,16 +292,37 @@ async function executeModalAction() {
   if (!user) return;
 
   if (TRACKER_CONFIG.USE_LIVE_API) {
+    const adminKey = typeof getTrackerAdminKey === "function" ? getTrackerAdminKey() : "";
+    if (!adminKey) {
+      closeModal();
+      if (typeof showAdminAuthModal === "function") {
+        showAdminAuthModal("Unlock admin access to moderate users.");
+      }
+      return;
+    }
+
     try {
       const res = await fetch(`${TRACKER_CONFIG.API_BASE_URL}/api/tracker/moderate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": adminKey,
+        },
         body: JSON.stringify({
           user_id: user.id,
           action,
-          reason
-        })
+          reason,
+        }),
       });
+
+      if (res.status === 401) {
+        if (typeof setTrackerAdminKey === "function") setTrackerAdminKey("");
+        closeModal();
+        if (typeof showAdminAuthModal === "function") {
+          showAdminAuthModal("Session expired or invalid admin key.");
+        }
+        return;
+      }
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -416,6 +438,7 @@ function applyOverviewData(data) {
   });
 
   users = normalizeTrackerUsers(data.users);
+  window.trackerUsers = users;
 feedEvents = Array.isArray(data.events) ? data.events : [];
 updateStats();
 renderUsers();
@@ -580,6 +603,15 @@ async function handleSendTrackerEmail() {
   const subject = (subjectInput?.value || "").trim();
   const body = (bodyInput?.value || "").trim();
   const allUsers = getValidEmailUsers();
+  const adminKey = typeof getTrackerAdminKey === "function" ? getTrackerAdminKey() : "";
+
+  if (!adminKey) {
+    if (statusEl) statusEl.textContent = "Admin key required. Unlock admin access first.";
+    if (typeof showAdminAuthModal === "function") {
+      showAdminAuthModal("Enter your admin secret to send emails.");
+    }
+    return;
+  }
 
   const recipients =
     currentEmailMode === "single"
@@ -605,12 +637,17 @@ async function handleSendTrackerEmail() {
 
   try {
     const apiBase =
+      (typeof getTrackerApiBase === "function" && getTrackerApiBase()) ||
       (typeof TRACKER_CONFIG !== "undefined" && TRACKER_CONFIG.API_BASE_URL) ||
       (window.WOLF_TRACKER_CONFIG && window.WOLF_TRACKER_CONFIG.API_BASE_URL) ||
       "";
+
     const res = await fetch(`${apiBase}/api/tracker/email`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Key": adminKey,
+      },
       body: JSON.stringify({
         mode: currentEmailMode,
         recipients: recipients.map((u) => ({
@@ -621,6 +658,14 @@ async function handleSendTrackerEmail() {
         body,
       }),
     });
+
+    if (res.status === 401) {
+      if (typeof setTrackerAdminKey === "function") setTrackerAdminKey("");
+      if (typeof showAdminAuthModal === "function") {
+        showAdminAuthModal("Invalid or expired admin key. Please unlock again.");
+      }
+      throw new Error("Unauthorized (401)");
+    }
 
     const data = await res.json();
     if (!res.ok || !data.ok) {
@@ -644,13 +689,44 @@ async function handleSendTrackerEmail() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("openEmailComposerBtn")?.addEventListener("click", () => openEmailModal());
+  document.getElementById("openEmailComposerBtn")?.addEventListener("click", () => {
+    if (typeof getTrackerAdminKey === "function" && !getTrackerAdminKey()) {
+      if (typeof showAdminAuthModal === "function") {
+        showAdminAuthModal("Unlock admin access to email users.");
+      }
+      return;
+    }
+    openEmailModal();
+  });
+
   document.getElementById("closeEmailModalBtn")?.addEventListener("click", closeEmailModal);
   document.getElementById("cancelEmailBtn")?.addEventListener("click", closeEmailModal);
   document.getElementById("sendEmailBtn")?.addEventListener("click", handleSendTrackerEmail);
 
   document.querySelectorAll("[data-email-mode]").forEach((btn) => {
     btn.addEventListener("click", () => setEmailComposerMode(btn.dataset.emailMode));
+  });
+
+  document.getElementById("adminUnlockBtn")?.addEventListener("click", () => {
+    const inputEl = document.getElementById("adminKeyInput");
+    if (typeof verifyAndSaveAdminKey === "function") {
+      verifyAndSaveAdminKey(inputEl?.value || "");
+    }
+  });
+
+  document.getElementById("adminKeyInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      document.getElementById("adminUnlockBtn")?.click();
+    }
+  });
+
+  document.getElementById("lockAdminBtn")?.addEventListener("click", () => {
+    if (typeof setTrackerAdminKey === "function") setTrackerAdminKey("");
+    closeEmailModal();
+    if (typeof showAdminAuthModal === "function") {
+      showAdminAuthModal("Admin session locked.");
+    }
   });
 });
 
@@ -707,6 +783,96 @@ function addTrackerSidebarItem({ label, onClick, id = "" }) {
 }
 
 document.addEventListener("DOMContentLoaded", initTrackerSidebar);
+
+//LOCK ADMIN 🗝️ CONTROLLER//
+const ADMIN_KEY_STORAGE = "wolf_tracker_admin_key";
+
+function getTrackerAdminKey() {
+  try {
+    return sessionStorage.getItem(ADMIN_KEY_STORAGE) || "";
+  } catch {
+    return "";
+  }
+}
+
+function setTrackerAdminKey(key) {
+  try {
+    if (key) {
+      sessionStorage.setItem(ADMIN_KEY_STORAGE, key.trim());
+    } else {
+      sessionStorage.removeItem(ADMIN_KEY_STORAGE);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getTrackerApiBase() {
+  return (
+    (typeof TRACKER_CONFIG !== "undefined" && TRACKER_CONFIG.API_BASE_URL) ||
+    (window.WOLF_TRACKER_CONFIG && window.WOLF_TRACKER_CONFIG.API_BASE_URL) ||
+    ""
+  );
+}
+
+function showAdminAuthModal(message = "") {
+  const modal = document.getElementById("adminAuthModal");
+  const errEl = document.getElementById("adminAuthError");
+  const inputEl = document.getElementById("adminKeyInput");
+  if (errEl) errEl.textContent = message;
+  if (modal) modal.classList.add("open");
+  if (inputEl) {
+    inputEl.value = "";
+    setTimeout(() => inputEl.focus(), 50);
+  }
+}
+
+function hideAdminAuthModal() {
+  const modal = document.getElementById("adminAuthModal");
+  if (modal) modal.classList.remove("open");
+}
+
+async function verifyAndSaveAdminKey(rawKey) {
+  const cleanKey = (rawKey || "").trim();
+  const errEl = document.getElementById("adminAuthError");
+  const unlockBtn = document.getElementById("adminUnlockBtn");
+
+  if (!cleanKey) {
+    if (errEl) errEl.textContent = "Please enter the admin secret.";
+    return;
+  }
+
+  if (unlockBtn) {
+    unlockBtn.disabled = true;
+    unlockBtn.textContent = "Verifying...";
+  }
+  if (errEl) errEl.textContent = "";
+
+  try {
+    const res = await fetch(`${getTrackerApiBase()}/api/tracker/auth/verify`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Key": cleanKey,
+      },
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || "Invalid admin key.");
+    }
+
+    setTrackerAdminKey(cleanKey);
+    hideAdminAuthModal();
+  } catch (err) {
+    if (errEl) errEl.textContent = err.message || "Authentication failed.";
+  } finally {
+    if (unlockBtn) {
+      unlockBtn.disabled = false;
+      unlockBtn.textContent = "Unlock";
+    }
+  }
+}
 
 // ==========================================
 // EVENT LISTENERS
