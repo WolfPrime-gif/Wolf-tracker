@@ -434,17 +434,22 @@ function applyOverviewData(data) {
   trackerUiLog("STREAM_DATA", {
     usersCount: Array.isArray(data.users) ? data.users.length : 0,
     eventsCount: Array.isArray(data.events) ? data.events.length : 0,
+    hasAnnouncement: Boolean(data && data.announcement && data.announcement.active),
     sampleUser: Array.isArray(data.users) && data.users[0] ? data.users[0] : null
   });
 
   users = normalizeTrackerUsers(data.users);
   window.trackerUsers = users;
-feedEvents = Array.isArray(data.events) ? data.events : [];
-updateStats();
-renderUsers();
-renderFeed();
-trackerUiLog("UI_RENDERED", { renderedUsers: users.length });
+  feedEvents = Array.isArray(data.events) ? data.events : [];
 
+  if (typeof syncTrackerAnnouncementUI === "function") {
+    syncTrackerAnnouncementUI(data.announcement);
+  }
+
+  updateStats();
+  renderUsers();
+  renderFeed();
+  trackerUiLog("UI_RENDERED", { renderedUsers: users.length });
 }
 
 function connectTrackerStream() {
@@ -872,6 +877,216 @@ async function verifyAndSaveAdminKey(rawKey) {
       unlockBtn.textContent = "Unlock";
     }
   }
+}
+
+//LIVE UPDATE CONTROLLER//
+
+let currentTrackerAnnouncement = {
+  id: "",
+  message: "",
+  level: "info",
+  active: false,
+};
+
+function syncTrackerAnnouncementUI(announcement) {
+  currentTrackerAnnouncement =
+    announcement && typeof announcement === "object"
+      ? announcement
+      : { id: "", message: "", level: "info", active: false };
+
+  const badge = document.getElementById("announcementStatusBadge");
+  const clearBtn = document.getElementById("clearAnnouncementBtn");
+  const isActive = Boolean(
+    currentTrackerAnnouncement.active && currentTrackerAnnouncement.message
+  );
+
+  if (badge) {
+    badge.textContent = isActive
+      ? (currentTrackerAnnouncement.level || "info").toUpperCase()
+      : "Off";
+    badge.className = isActive ? "badge badge-online" : "badge";
+  }
+
+  if (clearBtn) {
+    clearBtn.style.display = isActive ? "inline-flex" : "none";
+  }
+}
+
+function openAnnouncementModal() {
+  const modal = document.getElementById("announcementModal");
+  const input = document.getElementById("announcementMessageInput");
+  const levelSelect = document.getElementById("announcementLevelSelect");
+  if (!modal) return;
+
+  const isActive = Boolean(
+    currentTrackerAnnouncement.active && currentTrackerAnnouncement.message
+  );
+
+  if (input) {
+    input.value = isActive ? currentTrackerAnnouncement.message : "";
+  }
+  if (levelSelect) {
+    setAnnouncementSeverity(isActive && currentTrackerAnnouncement.level ? currentTrackerAnnouncement.level : "info");
+  }
+
+  // Close mobile sidebar if open so the modal isn't covered
+  const sidebar = document.getElementById("tracker-sidebar");
+  if (sidebar) sidebar.classList.remove("open");
+
+  modal.style.display = "flex";
+  input?.focus();
+  updateAnnouncementPreview();
+}
+
+function closeAnnouncementModal() {
+  const modal = document.getElementById("announcementModal");
+  if (modal) modal.style.display = "none";
+}
+
+function initTrackerAnnouncementControls() {
+  const openBtn = document.getElementById("openAnnouncementModalBtn");
+  const modal = document.getElementById("announcementModal");
+  if (!openBtn || !modal || modal.dataset.bound === "true") return;
+  modal.dataset.bound = "true";
+
+  const cancelBtn = document.getElementById("cancelAnnouncementBtn");
+  const closeXBtn = document.getElementById("closeAnnouncementModalBtn");
+  const publishBtn = document.getElementById("publishAnnouncementBtn");
+  const clearBtn = document.getElementById("clearAnnouncementBtn");
+
+  openBtn.addEventListener("click", openAnnouncementModal);
+  cancelBtn?.addEventListener("click", closeAnnouncementModal);
+  closeXBtn?.addEventListener("click", closeAnnouncementModal);
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeAnnouncementModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal.style.display === "flex") {
+      closeAnnouncementModal();
+    }
+  });
+  const inputEl = document.getElementById("announcementMessageInput");
+const levelEl = document.getElementById("announcementLevelSelect");
+
+inputEl?.addEventListener("input", updateAnnouncementPreview);
+levelEl?.addEventListener("change", updateAnnouncementPreview);
+
+document.querySelectorAll("#announcementModal .severity-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setAnnouncementSeverity(btn.dataset.level);
+  });
+});
+
+  publishBtn?.addEventListener("click", async () => {
+  const ok = await handleSetTrackerAnnouncement(true);
+  if (ok) closeAnnouncementModal();
+});
+
+clearBtn?.addEventListener("click", async () => {
+  const ok = await handleSetTrackerAnnouncement(false);
+  if (ok) closeAnnouncementModal();
+});
+
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initTrackerAnnouncementControls();
+});
+
+async function handleSetTrackerAnnouncement(active) {
+  const adminKey = typeof getTrackerAdminKey === "function" ? getTrackerAdminKey() : "";
+  if (!adminKey) {
+    if (typeof showAdminAuthModal === "function") {
+      showAdminAuthModal("Unlock admin access to manage workspace announcements.");
+    }
+    return false;
+  }
+
+  const messageInput = document.getElementById("announcementMessageInput");
+  const levelSelect = document.getElementById("announcementLevelSelect");
+  const message = active ? (messageInput?.value || "").trim() : "";
+  const level = levelSelect?.value || "info";
+
+  if (active && !message) {
+    showToast("Enter an announcement message first.");
+    messageInput?.focus();
+    return false;
+  }
+
+  const apiBase =
+    (typeof getTrackerApiBase === "function" && getTrackerApiBase()) ||
+    TRACKER_CONFIG.API_BASE_URL ||
+    "";
+
+  try {
+    const res = await fetch(`${apiBase}/api/tracker/announcement`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Key": adminKey,
+      },
+      body: JSON.stringify({ message, level, active }),
+    });
+
+    if (res.status === 401) {
+      if (typeof setTrackerAdminKey === "function") setTrackerAdminKey("");
+      if (typeof showAdminAuthModal === "function") {
+        showAdminAuthModal("Session expired or invalid admin key.");
+      }
+      return false;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.detail || `Failed to update announcement (HTTP ${res.status})`);
+      return false;
+    }
+
+    syncTrackerAnnouncementUI(data.announcement);
+    if (!active && messageInput) messageInput.value = "";
+    showToast(active ? "Live banner published." : "Live banner cleared.");
+    return true;
+  } catch (err) {
+    console.error("Announcement update failed:", err);
+    showToast("Could not reach Tracker API.");
+    return false;
+  }
+}
+function setAnnouncementSeverity(level) {
+  const valid = ["info", "warning", "critical"].includes(level) ? level : "info";
+  const hiddenInput = document.getElementById("announcementLevelSelect");
+  if (hiddenInput) hiddenInput.value = valid;
+
+  document.querySelectorAll("#announcementModal .severity-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.level === valid);
+  });
+
+  updateAnnouncementPreview();
+}
+
+function updateAnnouncementPreview() {
+  const input = document.getElementById("announcementMessageInput");
+  const levelSelect = document.getElementById("announcementLevelSelect");
+  const previewBox = document.getElementById("announcementPreviewBox");
+  const previewText = document.getElementById("announcementPreviewText");
+  const charCount = document.getElementById("announcementCharCount");
+  if (!previewBox || !previewText) return;
+
+  const fullText = input?.value || "";
+  const trimmed = fullText.trim();
+  const level = ["info", "warning", "critical"].includes(levelSelect?.value)
+    ? levelSelect.value
+    : "info";
+
+  if (charCount) {
+    charCount.textContent = `${fullText.length} / 240`;
+  }
+
+  previewBox.className = `wolf-announcement-banner wolf-announcement-${level}`;
+  previewText.textContent = trimmed || "Your announcement banner will appear here...";
+  previewText.style.opacity = trimmed ? "1" : "0.75";
 }
 
 // ==========================================
