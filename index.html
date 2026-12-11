@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Wolf Workspace Tracker — Command Center</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="container">
@@ -127,6 +127,21 @@
             </button>
           </nav>
         </div>
+        <!-- Inside <aside id="tracker-sidebar">, after the Communications section -->
+<div class="tracker-sidebar-section">
+  <div class="tracker-sidebar-label">AI Controls</div>
+  <nav class="tracker-sidebar-nav">
+    <button
+      id="openQuotaModalBtn"
+      class="tracker-nav-item"
+      type="button"
+      style="display: flex; align-items: center; justify-content: space-between; gap: 8px;"
+    >
+      <span>⚡ AI Quotas &amp; Usage</span>
+      <span class="badge" id="quotaTodayBadge">0 tok</span>
+    </button>
+  </nav>
+</div>
       </aside>
 
       <!-- Main Tracker Content -->
@@ -334,6 +349,98 @@
         </div>
       </div>
     </div>
+    
+ <!-- AI Quotas & Token Metering Modal -->
+<div
+  class="modal-backdrop"
+  id="quotaModal"
+  style="display: none; position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: 100vw; padding: 0; margin: 0; z-index: 9999; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #0b1120;"
+>
+  <div
+    class="modal email-modal"
+    style="width: 100%; max-width: 100%; min-height: 100dvh; height: auto; max-height: none; border-radius: 0; margin: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; overflow-y: visible;"
+  >
+    <!-- Top Sticky/Header Bar with Back & Close -->
+    <div
+      class="modal-header"
+      style="position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(148, 163, 184, 0.16); backdrop-filter: blur(8px);"
+    >
+      <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+        <button
+          type="button"
+          class="btn"
+          id="backQuotaModalBtn"
+          style="padding: 6px 10px; font-size: 0.85rem; white-space: nowrap; flex-shrink: 0;"
+        >
+          ← Back
+        </button>
+        <h3
+          id="quotaModalTitle"
+          style="margin: 0; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+        >
+          ⚡ AI Quotas &amp; Usage
+        </h3>
+      </div>
+
+      <button
+        type="button"
+        class="tracker-sidebar-close"
+        id="closeQuotaModalBtn"
+        aria-label="Close Quota Modal"
+        style="flex-shrink: 0;"
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="stats-grid" style="margin: 0; grid-template-columns: 1fr;">
+      <div class="stat-card">
+        <div class="stat-label"><span>Tokens Today</span><span>📊</span></div>
+        <div class="stat-value" id="quotaStatToday">0</div>
+        <div class="stat-sub">Daily usage across users</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Total Tokens</span><span>🧠</span></div>
+        <div class="stat-value" id="quotaStatTotal">0</div>
+        <div class="stat-sub">Cumulative AI tokens</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Est. Spend</span><span>💳</span></div>
+        <div class="stat-value" id="quotaStatCost">$0.0000</div>
+        <div class="stat-sub">Estimated model cost</div>
+      </div>
+    </div>
+
+    <!-- Search Filter -->
+    <input
+      type="text"
+      id="quotaSearchInput"
+      class="search-input"
+      placeholder="Filter user by name, email, or ID..."
+      style="width: 100%; box-sizing: border-box;"
+    />
+
+    <!-- Per-User Quota List (flows naturally inside full-screen scroll) -->
+    <div
+      id="quotaUserList"
+      class="user-list"
+      style="max-height: none; overflow-y: visible;"
+    ></div>
+
+    <div id="quotaModalStatus" class="email-status-text"></div>
+
+    <!-- Bottom Action Bar -->
+    <div
+      class="modal-actions"
+      style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 8px; padding-bottom: 18px;"
+    >
+      <button type="button" class="btn" id="cancelQuotaModalBtn">Cancel</button>
+      <button type="button" class="btn" id="refreshQuotaModalBtn">↻ Refresh</button>
+      <button type="button" class="btn btn-primary" id="doneQuotaModalBtn">Done</button>
+    </div>
+  </div>
+</div>
 
   <!-- Inline Toast -->
   <div class="toast" id="toast"></div>

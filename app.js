@@ -115,6 +115,8 @@ function updateStats() {
   document.getElementById("statTotal").textContent = totalCount;
   document.getElementById("statNew").textContent = newCount;
   document.getElementById("statProgress").textContent = `${avgProgress}%`;
+  syncQuotaSidebarBadge();
+
 }
 
 // ==========================================
@@ -1088,6 +1090,288 @@ function updateAnnouncementPreview() {
   previewText.textContent = trimmed || "Your announcement banner will appear here...";
   previewText.style.opacity = trimmed ? "1" : "0.75";
 }
+
+// ==========================================
+// ⚡ AI QUOTAS & TOKEN METERING CONTROLLER
+// ==========================================
+const DEFAULT_QUOTA_LIMIT = 50000;
+
+function extractQuotaUserFields(u) {
+  const userId = String(u.user_id || u.id || u.email || "").trim();
+  const todayTokens = Number(
+    u.daily_usage?.tokens ?? u.tokens_today ?? u.today_tokens ?? 0
+  );
+  const totalTokens = Number(
+    u.total_tokens ?? u.tokens_total ?? u.tokens ?? 0
+  );
+  const quotaLimit = Number(
+    u.daily_token_quota ?? u.quota_limit ?? DEFAULT_QUOTA_LIMIT
+  );
+  const costUsd = Number(
+    u.estimated_cost_usd ?? u.cost_usd ?? 0
+  );
+
+  return {
+    userId,
+    name: u.name || u.email || userId,
+    email: u.email || "",
+    todayTokens: Number.isFinite(todayTokens) ? todayTokens : 0,
+    totalTokens: Number.isFinite(totalTokens) ? totalTokens : 0,
+    quotaLimit: Number.isFinite(quotaLimit) && quotaLimit > 0 ? quotaLimit : DEFAULT_QUOTA_LIMIT,
+    costUsd: Number.isFinite(costUsd) ? costUsd : 0,
+  };
+}
+
+function syncQuotaSidebarBadge() {
+  const badge = document.getElementById("quotaTodayBadge");
+  if (!badge) return;
+  const list = Array.isArray(users) ? users : [];
+  const totalToday = list.reduce(
+    (sum, u) => sum + extractQuotaUserFields(u).todayTokens,
+    0
+  );
+  badge.textContent =
+    totalToday >= 1000
+      ? `${(totalToday / 1000).toFixed(1)}k tok`
+      : `${totalToday} tok`;
+}
+
+function escapeQuotaHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderQuotaModalContent() {
+  const listEl = document.getElementById("quotaUserList");
+  const searchEl = document.getElementById("quotaSearchInput");
+  if (!listEl) return;
+
+  const parsed = (Array.isArray(users) ? users : []).map(extractQuotaUserFields);
+
+  const sumToday = parsed.reduce((s, u) => s + u.todayTokens, 0);
+  const sumTotal = parsed.reduce((s, u) => s + u.totalTokens, 0);
+  const sumCost = parsed.reduce((s, u) => s + u.costUsd, 0);
+
+  const todayEl = document.getElementById("quotaStatToday");
+  const totalEl = document.getElementById("quotaStatTotal");
+  const costEl = document.getElementById("quotaStatCost");
+  if (todayEl) todayEl.textContent = sumToday.toLocaleString();
+  if (totalEl) totalEl.textContent = sumTotal.toLocaleString();
+  if (costEl) costEl.textContent = `$${sumCost.toFixed(4)}`;
+  syncQuotaSidebarBadge();
+
+  const q = (searchEl?.value || "").trim().toLowerCase();
+  const filtered = parsed.filter((u) => {
+    if (!q) return true;
+    return (
+      u.userId.toLowerCase().includes(q) ||
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q)
+    );
+  });
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<div class="feed-item feed-empty">No matching users.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered
+    .map((u) => {
+      const pct = Math.min(100, Math.round((u.todayTokens / u.quotaLimit) * 100));
+      const barColor =
+        pct >= 100 ? "#ef4444" : pct >= 80 ? "#f59e0b" : "#22c55e";
+
+      return `
+        <div class="user-card" style="margin-bottom: 10px; padding: 12px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+            <div style="min-width: 180px; flex: 1;">
+              <div class="user-name">${escapeQuotaHtml(u.name)}</div>
+              <div class="user-email">${escapeQuotaHtml(u.email || u.userId)}</div>
+              <div style="font-size: 0.8rem; margin-top: 6px;">
+                Today: <strong>${u.todayTokens.toLocaleString()}</strong> / ${u.quotaLimit.toLocaleString()} (${pct}%)
+                &bull; Total: <strong>${u.totalTokens.toLocaleString()}</strong>
+                &bull; Cost: <strong>$${u.costUsd.toFixed(4)}</strong>
+              </div>
+              <div class="progress-bar" style="margin-top: 6px;">
+                <div class="progress-fill" style="width: ${pct}%; background: ${barColor};"></div>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; width: 100%; justify-content: flex-end;">
+  <input
+    type="number"
+    min="100"
+    step="100"
+    value="${u.quotaLimit}"
+    class="search-input"
+    style="flex: 1; min-width: 90px; max-width: 160px; padding: 8px 10px; box-sizing: border-box;"
+    data-quota-input="${escapeQuotaHtml(u.userId)}"
+    aria-label="Daily token quota for ${escapeQuotaHtml(u.name)}"
+  />
+  <button
+    type="button"
+    class="btn btn-primary"
+    style="flex-shrink: 0; white-space: nowrap;"
+    data-save-quota="${escapeQuotaHtml(u.userId)}"
+  >
+    Save
+  </button>
+</div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function handleSaveUserQuota(userId, saveBtn) {
+  const adminKey = typeof getTrackerAdminKey === "function" ? getTrackerAdminKey() : "";
+  const statusEl = document.getElementById("quotaModalStatus");
+  const listEl = document.getElementById("quotaUserList");
+
+  if (!adminKey) {
+    closeQuotaModal();
+    if (typeof showAdminAuthModal === "function") {
+      showAdminAuthModal("Unlock admin access to update daily quotas.");
+    }
+    return;
+  }
+
+  const inputEl = listEl?.querySelector(`[data-quota-input="${CSS.escape(userId)}"]`);
+  const nextQuota = Math.max(100, Number(inputEl?.value || DEFAULT_QUOTA_LIMIT));
+
+  if (saveBtn) saveBtn.disabled = true;
+  if (statusEl) statusEl.textContent = `Saving daily quota for ${userId}...`;
+
+  try {
+    const apiBase =
+      (typeof getTrackerApiBase === "function" && getTrackerApiBase()) ||
+      TRACKER_CONFIG.API_BASE_URL ||
+      "";
+
+    const res = await fetch(`${apiBase}/api/tracker/admin/quota`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Key": adminKey,
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        daily_token_quota: nextQuota,
+      }),
+    });
+
+    if (res.status === 401) {
+      if (typeof setTrackerAdminKey === "function") setTrackerAdminKey("");
+      closeQuotaModal();
+      if (typeof showAdminAuthModal === "function") {
+        showAdminAuthModal("Session expired or invalid admin key.");
+      }
+      return;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (statusEl) {
+        statusEl.textContent = data.detail || `Failed to save quota (HTTP ${res.status}).`;
+      }
+      return;
+    }
+
+    if (statusEl) {
+      statusEl.textContent = `Updated ${userId} daily quota to ${nextQuota.toLocaleString()} tokens.`;
+    }
+    showToast(`Quota updated for ${userId}`);
+    await refreshTracker(false);
+    renderQuotaModalContent();
+  } catch (err) {
+    console.error("Failed to save quota:", err);
+    if (statusEl) statusEl.textContent = "Could not reach Tracker API.";
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
+async function openQuotaModal() {
+  const adminKey = typeof getTrackerAdminKey === "function" ? getTrackerAdminKey() : "";
+  if (TRACKER_CONFIG.USE_LIVE_API && !adminKey) {
+    if (typeof showAdminAuthModal === "function") {
+      showAdminAuthModal("Unlock admin access to view & edit AI quotas.");
+    }
+    return;
+  }
+
+  const modal = document.getElementById("quotaModal");
+  const statusEl = document.getElementById("quotaModalStatus");
+  if (!modal) return;
+
+  if (statusEl) {
+    statusEl.textContent = TRACKER_CONFIG.USE_LIVE_API ? "Loading AI usage..." : "";
+  }
+
+  const sidebar = document.getElementById("tracker-sidebar");
+  const backdrop = document.getElementById("tracker-sidebar-backdrop");
+  if (sidebar) sidebar.classList.remove("open");
+  if (backdrop) backdrop.classList.add("hidden");
+
+  modal.scrollTop = 0;
+  modal.style.display = "flex";
+  modal.classList.add("open");
+  document.body.style.overflow = "hidden";
+
+  if (TRACKER_CONFIG.USE_LIVE_API) {
+    await refreshTracker(false);
+    if (statusEl && statusEl.textContent === "Loading AI usage...") {
+      statusEl.textContent = "";
+    }
+  }
+  renderQuotaModalContent();
+}
+
+function closeQuotaModal() {
+  const modal = document.getElementById("quotaModal");
+  if (modal) {
+    modal.classList.remove("open");
+    modal.style.display = "none";
+  }
+  document.body.style.overflow = "";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("quotaModal");
+  document.getElementById("openQuotaModalBtn")?.addEventListener("click", openQuotaModal);
+  document.getElementById("backQuotaModalBtn")?.addEventListener("click", closeQuotaModal);
+  document.getElementById("cancelQuotaModalBtn")?.addEventListener("click", closeQuotaModal);
+
+  document.getElementById("closeQuotaModalBtn")?.addEventListener("click", closeQuotaModal);
+  document.getElementById("doneQuotaModalBtn")?.addEventListener("click", closeQuotaModal);
+  document.getElementById("refreshQuotaModalBtn")?.addEventListener("click", async () => {
+    await refreshTracker(false);
+    renderQuotaModalContent();
+  });
+  document
+    .getElementById("quotaSearchInput")
+    ?.addEventListener("input", renderQuotaModalContent);
+
+  document.getElementById("quotaUserList")?.addEventListener("click", (e) => {
+    const saveBtn = e.target.closest("[data-save-quota]");
+    if (!saveBtn) return;
+    handleSaveUserQuota(saveBtn.dataset.saveQuota, saveBtn);
+  });
+
+  modal?.addEventListener("click", (e) => {
+    if (e.target === modal) closeQuotaModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal?.classList.contains("open")) {
+      closeQuotaModal();
+    }
+  });
+});
 
 // ==========================================
 // EVENT LISTENERS
