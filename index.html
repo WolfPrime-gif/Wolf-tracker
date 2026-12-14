@@ -446,6 +446,16 @@
     </div>
   </div>
 </div>
+ 
+  <script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker
+        .register("./sw.js", { scope: "./" })
+        .catch((err) => console.warn("[WolfTracker] SW registration failed:", err));
+    });
+  }
+</script>
 
   <!-- Inline Toast -->
   <div class="toast" id="toast"></div>
