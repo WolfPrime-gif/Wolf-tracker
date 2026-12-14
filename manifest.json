@@ -1,0 +1,22 @@
+{
+  "name": "Wolf Tracker",
+  "short_name": "Wolf Tracker",
+  "start_url": "/Wolf-tracker/",
+  "scope": "/Wolf-tracker/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": ".icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "png"
+    },
+    {
+      "src": ".icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "png",
+      "purpose": "any maskable"
+    }
+  ]
+}
