@@ -1,11 +1,16 @@
 // ==========================================
 // 🐺 WOLF WORKSPACE TRACKER — LOGIC & STATE
 // ==========================================
+const IS_LOCAL_HOST =
+  window.location.hostname === "127.0.0.1" ||
+  window.location.hostname === "localhost";
 
 const TRACKER_CONFIG = {
   USE_LIVE_API: true,
-  API_BASE_URL: "http://127.0.0.1:8000",
-  POLL_INTERVAL_MS: 7000
+  API_BASE_URL: IS_LOCAL_HOST
+    ? "http://127.0.0.1:8000"
+    : "https://wolf-workspace-production.up.railway.app",
+  POLL_INTERVAL_MS: 7000,
 };
 
 // Sample state for local UI testing
