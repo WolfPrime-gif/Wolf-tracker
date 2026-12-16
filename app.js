@@ -886,7 +886,22 @@ async function verifyAndSaveAdminKey(rawKey) {
   }
 }
 
-//LIVE UPDATE CONTROLLER//
+// LIVE UPDATE CONTROLLER //
+
+const TRACKER_ANNOUNCEMENT_LEVEL_META = {
+  info: {
+    badge: "LIVE UPDATE FROM ADMIN",
+    tag: "ANNOUNCEMENT",
+  },
+  warning: {
+    badge: "LIVE UPDATE FROM ADMIN",
+    tag: "SYSTEM NOTICE",
+  },
+  critical: {
+    badge: "LIVE UPDATE FROM ADMIN",
+    tag: "URGENT ALERT",
+  },
+};
 
 let currentTrackerAnnouncement = {
   id: "",
@@ -933,7 +948,11 @@ function openAnnouncementModal() {
     input.value = isActive ? currentTrackerAnnouncement.message : "";
   }
   if (levelSelect) {
-    setAnnouncementSeverity(isActive && currentTrackerAnnouncement.level ? currentTrackerAnnouncement.level : "info");
+    setAnnouncementSeverity(
+      isActive && currentTrackerAnnouncement.level
+        ? currentTrackerAnnouncement.level
+        : "info"
+    );
   }
 
   // Close mobile sidebar if open so the modal isn't covered
@@ -974,28 +993,28 @@ function initTrackerAnnouncementControls() {
       closeAnnouncementModal();
     }
   });
+
   const inputEl = document.getElementById("announcementMessageInput");
-const levelEl = document.getElementById("announcementLevelSelect");
+  const levelEl = document.getElementById("announcementLevelSelect");
 
-inputEl?.addEventListener("input", updateAnnouncementPreview);
-levelEl?.addEventListener("change", updateAnnouncementPreview);
+  inputEl?.addEventListener("input", updateAnnouncementPreview);
+  levelEl?.addEventListener("change", updateAnnouncementPreview);
 
-document.querySelectorAll("#announcementModal .severity-pill").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setAnnouncementSeverity(btn.dataset.level);
+  document.querySelectorAll("#announcementModal .severity-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setAnnouncementSeverity(btn.dataset.level);
+    });
   });
-});
 
   publishBtn?.addEventListener("click", async () => {
-  const ok = await handleSetTrackerAnnouncement(true);
-  if (ok) closeAnnouncementModal();
-});
+    const ok = await handleSetTrackerAnnouncement(true);
+    if (ok) closeAnnouncementModal();
+  });
 
-clearBtn?.addEventListener("click", async () => {
-  const ok = await handleSetTrackerAnnouncement(false);
-  if (ok) closeAnnouncementModal();
-});
-
+  clearBtn?.addEventListener("click", async () => {
+    const ok = await handleSetTrackerAnnouncement(false);
+    if (ok) closeAnnouncementModal();
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -1003,7 +1022,8 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 async function handleSetTrackerAnnouncement(active) {
-  const adminKey = typeof getTrackerAdminKey === "function" ? getTrackerAdminKey() : "";
+  const adminKey =
+    typeof getTrackerAdminKey === "function" ? getTrackerAdminKey() : "";
   if (!adminKey) {
     if (typeof showAdminAuthModal === "function") {
       showAdminAuthModal("Unlock admin access to manage workspace announcements.");
@@ -1047,7 +1067,9 @@ async function handleSetTrackerAnnouncement(active) {
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showToast(data.detail || `Failed to update announcement (HTTP ${res.status})`);
+      showToast(
+        data.detail || `Failed to update announcement (HTTP ${res.status})`
+      );
       return false;
     }
 
@@ -1061,6 +1083,7 @@ async function handleSetTrackerAnnouncement(active) {
     return false;
   }
 }
+
 function setAnnouncementSeverity(level) {
   const valid = ["info", "warning", "critical"].includes(level) ? level : "info";
   const hiddenInput = document.getElementById("announcementLevelSelect");
@@ -1078,6 +1101,7 @@ function updateAnnouncementPreview() {
   const levelSelect = document.getElementById("announcementLevelSelect");
   const previewBox = document.getElementById("announcementPreviewBox");
   const previewText = document.getElementById("announcementPreviewText");
+  const previewTag = document.getElementById("announcementPreviewTag");
   const charCount = document.getElementById("announcementCharCount");
   if (!previewBox || !previewText) return;
 
@@ -1086,13 +1110,18 @@ function updateAnnouncementPreview() {
   const level = ["info", "warning", "critical"].includes(levelSelect?.value)
     ? levelSelect.value
     : "info";
+  const meta = TRACKER_ANNOUNCEMENT_LEVEL_META[level];
 
   if (charCount) {
     charCount.textContent = `${fullText.length} / 240`;
   }
 
   previewBox.className = `wolf-announcement-banner wolf-announcement-${level}`;
-  previewText.textContent = trimmed || "Your announcement banner will appear here...";
+  if (previewTag) {
+    previewTag.textContent = meta.tag;
+  }
+  previewText.textContent =
+    trimmed || "Your announcement banner will appear here...";
   previewText.style.opacity = trimmed ? "1" : "0.75";
 }
 

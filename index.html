@@ -276,85 +276,104 @@
 </div>
 
 <!-- Live Workspace Announcement Modal -->
-    <div id="announcementModal" class="modal-backdrop" style="display: none;">
-      <div class="modal-card announcement-modal-card" role="dialog" aria-modal="true" aria-labelledby="announcementModalTitle">
-        <div class="announcement-modal-header">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 1.15rem;">📢</span>
-            <h3 id="announcementModalTitle" style="margin: 0; font-size: 1.05rem;">Live Announcement</h3>
-          </div>
-          <button
-            type="button"
-            id="closeAnnouncementModalBtn"
-            class="tracker-sidebar-close"
-            aria-label="Close announcement modal"
-          >
-            ✕
-          </button>
-        </div>
+<div id="announcementModal" class="modal-backdrop" style="display: none;">
+  <div
+    class="modal-card announcement-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="announcementModalTitle"
+  >
+    <div class="announcement-modal-header">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 1.15rem;">📢</span>
+        <h3 id="announcementModalTitle" style="margin: 0; font-size: 1.05rem;">
+          Live Announcement
+        </h3>
+      </div>
+      <button
+        type="button"
+        id="closeAnnouncementModalBtn"
+        class="tracker-sidebar-close"
+        aria-label="Close announcement modal"
+      >
+        ✕
+      </button>
+    </div>
 
-        <p class="announcement-modal-sub">
-          Broadcast a real-time banner to all connected Wolf Workspace sessions.
-        </p>
+    <p class="announcement-modal-sub">
+      Broadcast a real-time banner to all connected Wolf Workspace sessions.
+    </p>
 
-        <!-- Segmented Severity Pills (replaces bulky <select>) -->
-        <input type="hidden" id="announcementLevelSelect" value="info" />
-        <div class="severity-pill-group" role="radiogroup" aria-label="Announcement severity">
-          <button type="button" class="severity-pill active" data-level="info">
-            <span class="sev-dot sev-info"></span> Info
-          </button>
-          <button type="button" class="severity-pill" data-level="warning">
-            <span class="sev-dot sev-warning"></span> Warning
-          </button>
-          <button type="button" class="severity-pill" data-level="critical">
-            <span class="sev-dot sev-critical"></span> Critical
-          </button>
-        </div>
+    <!-- Segmented Severity Pills (replaces bulky <select>) -->
+    <input type="hidden" id="announcementLevelSelect" value="info" />
+    <div class="severity-pill-group" role="radiogroup" aria-label="Announcement severity">
+      <button type="button" class="severity-pill active" data-level="info">
+        <span class="sev-dot sev-info"></span> Info
+      </button>
+      <button type="button" class="severity-pill" data-level="warning">
+        <span class="sev-dot sev-warning"></span> Warning
+      </button>
+      <button type="button" class="severity-pill" data-level="critical">
+        <span class="sev-dot sev-critical"></span> Critical
+      </button>
+    </div>
 
-        <textarea
-          id="announcementMessageInput"
-          class="search-input announcement-textarea"
-          rows="3"
-          placeholder="Write an in-app banner message for Wolf Workspace users..."
-          maxlength="240"
-        ></textarea>
+    <textarea
+      id="announcementMessageInput"
+      class="search-input announcement-textarea"
+      rows="3"
+      placeholder="Write an in-app banner message for Wolf Workspace users..."
+      maxlength="240"
+    ></textarea>
 
-        <!-- Live Banner Preview + Counter -->
-        <div class="announcement-preview-wrap">
-          <div class="announcement-preview-meta">
-            <span>LIVE WORKSPACE PREVIEW</span>
-            <span id="announcementCharCount">0 / 240</span>
-          </div>
-          <div
-            id="announcementPreviewBox"
-            class="wolf-announcement-banner wolf-announcement-info"
-            role="region"
-            aria-live="polite"
-          >
-            <span id="announcementPreviewText" class="wolf-announcement-text">
-              Your announcement banner will appear here...
+    <!-- Live Banner Preview + Counter -->
+    <div class="announcement-preview-wrap">
+      <div class="announcement-preview-meta">
+        <span>LIVE WORKSPACE PREVIEW</span>
+        <span id="announcementCharCount">0 / 240</span>
+      </div>
+      <div
+        id="announcementPreviewBox"
+        class="wolf-announcement-banner wolf-announcement-info"
+        style="position: static; border-radius: 10px;"
+        role="region"
+        aria-live="polite"
+      >
+        <div class="wolf-announcement-content">
+          <div class="wolf-announcement-header">
+            <span class="wolf-announcement-badge">
+              <span class="wolf-live-dot" aria-hidden="true"></span>
+              <span>LIVE UPDATE FROM ADMIN</span>
             </span>
-            <span class="wolf-announcement-close" aria-hidden="true">&times;</span>
+            <span class="wolf-announcement-severity" id="announcementPreviewTag">
+              ANNOUNCEMENT
+            </span>
           </div>
+          <p id="announcementPreviewText" class="wolf-announcement-text">
+            Your announcement banner will appear here...
+          </p>
         </div>
-
-        <!-- Action Buttons -->
-        <div class="announcement-modal-footer">
-          <button type="button" class="btn btn-warn" id="clearAnnouncementBtn">
-            Clear Banner
-          </button>
-          <div class="announcement-footer-right">
-            <button type="button" class="btn" id="cancelAnnouncementBtn">
-              Cancel
-            </button>
-            <button type="button" class="btn btn-primary" id="publishAnnouncementBtn">
-              Publish
-            </button>
-          </div>
-        </div>
+        <span class="wolf-announcement-close" aria-hidden="true">&times;</span>
       </div>
     </div>
-    
+
+    <!-- Action Buttons -->
+    <div class="announcement-modal-footer">
+      <button type="button" class="btn btn-warn" id="clearAnnouncementBtn">
+        Clear Banner
+      </button>
+      <div class="announcement-footer-right">
+        <button type="button" class="btn" id="cancelAnnouncementBtn">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" id="publishAnnouncementBtn">
+          Publish
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
  <!-- AI Quotas & Token Metering Modal -->
 <div
   class="modal-backdrop"
